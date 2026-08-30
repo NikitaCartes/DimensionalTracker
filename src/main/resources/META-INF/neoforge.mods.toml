@@ -12,6 +12,7 @@ authors = "NikitaCartes"
 description = '''
 Colour nicknames depending on the player's dimension.
 '''
+logoFile = "assets/dimensionaltracker/icon.png"
 side = "SERVER"
 
 [[mixins]]

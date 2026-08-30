@@ -8,26 +8,32 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import xyz.nikitacartes.dimensionaltracker.DimensionalTracker;
+
 import static xyz.nikitacartes.dimensionaltracker.DimensionalTracker.enableTeams;
-import static xyz.nikitacartes.dimensionaltracker.DimensionalTracker.playerCache;
 
 @Mixin(value = Scoreboard.class)
 public class ScoreboardMixin {
 
     @Inject(method = "removePlayerTeam(Lnet/minecraft/world/scores/PlayerTeam;)V", at = @At("HEAD"))
-    private void addDimensionTeam(PlayerTeam team, CallbackInfo ci) {
-        if (enableTeams) playerCache.addAll(team.getPlayers());
+    private void dimensionalTracker$onRemoveTeam(PlayerTeam team, CallbackInfo ci) {
+        if (!enableTeams) return;
+        DimensionalTracker.queueAll(team.getPlayers());
     }
 
-    @Inject(method = "addPlayerToTeam(Ljava/lang/String;Lnet/minecraft/world/scores/PlayerTeam;)Z", at = @At("HEAD"))
-    private void addDimensionTeam(String playerName, PlayerTeam team, CallbackInfoReturnable<Boolean> cir) {
-        if (enableTeams) playerCache.remove(playerName);
+    @Inject(method = "addPlayerToTeam(Ljava/lang/String;Lnet/minecraft/world/scores/PlayerTeam;)Z", at = @At("RETURN"))
+    private void dimensionalTracker$onAddPlayerReturn(String playerName, PlayerTeam team, CallbackInfoReturnable<Boolean> cir) {
+        if (!enableTeams) return;
+        if (Boolean.TRUE.equals(cir.getReturnValue())) {
+            DimensionalTracker.dequeuePlayer(playerName);
+        }
     }
 
     @Inject(method = "removePlayerFromTeam(Ljava/lang/String;Lnet/minecraft/world/scores/PlayerTeam;)V", at = @At("HEAD"))
-    private void addDimensionTeam(String playerName, PlayerTeam team, CallbackInfo ci) {
-        if (enableTeams && !team.getName().startsWith("dimTracker")) {
-            playerCache.add(playerName);
+    private void dimensionalTracker$onRemoveFromTeamWithTeam(String playerName, PlayerTeam team, CallbackInfo ci) {
+        if (!enableTeams) return;
+        if (!team.getName().startsWith("dimTracker.")) {
+            DimensionalTracker.queuePlayer(playerName);
         }
     }
 }

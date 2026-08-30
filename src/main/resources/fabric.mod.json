@@ -13,6 +13,7 @@
   },
   "license": "MIT",
   "environment": "server",
+  "icon": "assets/dimensional-tracker/icon.png",
   "entrypoints": {
     "main": [
       "xyz.nikitacartes.dimensionaltracker.DimensionalTracker"

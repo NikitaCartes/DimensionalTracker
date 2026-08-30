@@ -8,15 +8,6 @@ stonecutter parameters {
     // Loader flag constants: `//? if fabric { ... }` / `//? if neoforge { ... }`.
     constants.match(current.project.substringAfterLast('-'), "fabric", "neoforge")
 
-    // PlayerTeam.setColor(ChatFormatting) became setColor(Optional<TeamColor>) in 26.2.
-    // Enabled per-file with a `//~ team_color` header (currently only DimensionalTracker.java).
-    replacements.string(current.parsed >= "26.2", "team_color") {
-        replace("import net.minecraft.ChatFormatting;", "import java.util.Optional;\nimport net.minecraft.world.scores.TeamColor;")
-        replace(".setColor(ChatFormatting.DARK_GREEN)", ".setColor(Optional.of(TeamColor.DARK_GREEN))")
-        replace(".setColor(ChatFormatting.DARK_RED)", ".setColor(Optional.of(TeamColor.DARK_RED))")
-        replace(".setColor(ChatFormatting.DARK_PURPLE)", ".setColor(Optional.of(TeamColor.DARK_PURPLE))")
-    }
-
     // ResourceLocation became Identifier, and ResourceKey.location() became identifier(), in 1.21.11.
     // Enabled per-file with a `//~ resource_location` header.
     replacements.string(current.parsed >= "1.21.11", "resource_location") {

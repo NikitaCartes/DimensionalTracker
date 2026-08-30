@@ -1,42 +1,51 @@
-//~ team_color
 //~ resource_location
 package xyz.nikitacartes.dimensionaltracker;
 
 //? if fabric {
 import net.fabricmc.api.ModInitializer;
-//? if >=26.1 {
+//? if >=26 {
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 //?} else {
 /*import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 *///?}
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 //?} else {
 /*import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 *///?}
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.server.ServerScoreboard;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+//? if >=26.2 {
 import java.util.Optional;
 import net.minecraft.world.scores.TeamColor;
+//?} else {
+/*import net.minecraft.ChatFormatting;
+*///?}
 
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedHashSet;
+import java.nio.file.StandardCopyOption;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.Properties;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 //? if fabric {
 public class DimensionalTracker implements ModInitializer {
@@ -45,7 +54,28 @@ public class DimensionalTracker implements ModInitializer {
 public class DimensionalTracker {
 *///?}
 
-    public static LinkedHashSet<String> playerCache = new LinkedHashSet<>();
+    public static final Logger LOGGER = LoggerFactory.getLogger("DimensionalTracker");
+
+    private static final Set<String> playerCache = ConcurrentHashMap.newKeySet();
+
+    public static Set<String> getPlayerCache() {
+        return playerCache;
+    }
+
+    public static void queuePlayer(String name) {
+        if (name != null) playerCache.add(name);
+    }
+
+    public static void dequeuePlayer(String name) {
+        if (name != null) playerCache.remove(name);
+    }
+
+    public static void queueAll(Collection<String> names) {
+        if (names == null) return;
+        for (String n : names) {
+            if (n != null) playerCache.add(n);
+        }
+    }
 
     public static boolean enableTeams = true;
     public static boolean enablePlaceholders = false;
@@ -57,27 +87,71 @@ public class DimensionalTracker {
         /*return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get();*/
     }
 
+    static String sanitizeDimension(String namespace, String path) {
+        String p = path.replace('/', '_');
+        if ("minecraft".equals(namespace)) {
+            return p;
+        }
+        return namespace + "_" + p;
+    }
+
+    static String sanitizeDimension(Identifier id) {
+        return sanitizeDimension(id.getNamespace(), id.getPath());
+    }
+
     public void init() {
         Path gameDirectory = gameDir();
         Properties properties = new Properties();
+        Path file = gameDirectory.resolve("config").resolve("DimensionalTracker.properties");
+        boolean configExistedBefore = Files.exists(file);
         try {
-            // check that the file exists and copy it from the resources if it doesn't
-            File file = new File(gameDirectory + "/config/DimensionalTracker.properties");
-            if (!file.exists()) {
-                InputStream in = getClass().getResourceAsStream("/DimensionalTracker.properties");
-                Files.copy(in, file.toPath());
+            if (!configExistedBefore) {
+                Files.createDirectories(file.getParent());
+                try (InputStream in = getClass().getResourceAsStream("/DimensionalTracker.properties")) {
+                    if (in != null) {
+                        Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+                    } else {
+                        LOGGER.warn("Default DimensionalTracker.properties resource missing; creating empty config at {}", file);
+                    }
+                }
             }
-            properties.load(new FileInputStream(file));
+            try (InputStream fis = new FileInputStream(file.toFile())) {
+                properties.load(fis);
+            }
         } catch (IOException e) {
-            e.printStackTrace();
+            LOGGER.warn("Failed to load DimensionalTracker.properties, using defaults", e);
+        } catch (Exception e) {
+            LOGGER.warn("Unexpected error loading DimensionalTracker.properties, using defaults", e);
         }
-        enableTeams = Boolean.parseBoolean(properties.getProperty("enable-teams", "true"));
+        String enableTeamsRaw = properties.getProperty("enable-teams", "true");
+        enableTeams = "true".equalsIgnoreCase(enableTeamsRaw);
+        if (!"true".equalsIgnoreCase(enableTeamsRaw) && !"false".equalsIgnoreCase(enableTeamsRaw)) {
+            LOGGER.warn("Invalid enable-teams value '{}', expected true/false, disabling teams", enableTeamsRaw);
+            enableTeams = false;
+        }
         //? if placeholders {
-        enablePlaceholders = Boolean.parseBoolean(properties.getProperty("enable-placeholders", "true")) && FabricLoader.getInstance().isModLoaded("placeholder-api");
-        //?}
+        String enablePlaceholdersRaw = properties.getProperty("enable-placeholders", "true");
+        boolean wantsPlaceholders = "true".equalsIgnoreCase(enablePlaceholdersRaw);
+        if (!"true".equalsIgnoreCase(enablePlaceholdersRaw) && !"false".equalsIgnoreCase(enablePlaceholdersRaw)) {
+            LOGGER.warn("Invalid enable-placeholders value '{}', expected true/false", enablePlaceholdersRaw);
+            wantsPlaceholders = false;
+        }
+        boolean hasPlaceholderApi = FabricLoader.getInstance().isModLoaded("placeholder-api");
+        enablePlaceholders = wantsPlaceholders && hasPlaceholderApi;
+        if (wantsPlaceholders && !hasPlaceholderApi) {
+            LOGGER.warn("enable-placeholders=true but placeholder-api not present on Fabric; placeholders disabled");
+        }
+        //?} else {
+        /*String enablePlaceholdersRaw = properties.getProperty("enable-placeholders", "true");
+        if ("true".equalsIgnoreCase(enablePlaceholdersRaw)) {
+            LOGGER.info("placeholders disabled on NeoForge (Fabric-only); enable-placeholders=true ignored");
+        }
+        *///?}
 
         if (enableTeams) {
             registerTeamEvents();
+        } else {
+            LOGGER.info("DimensionalTracker teams disabled (enable-teams=false) - existing dimTracker.* teams retained; remove manually via /team remove if desired");
         }
 
         //? if placeholders {
@@ -89,21 +163,19 @@ public class DimensionalTracker {
 
     private void registerTeamEvents() {
         //? if fabric {
-        ServerLifecycleEvents.SERVER_STARTED.register(this::onServerStarted);
         ServerTickEvents.END_SERVER_TICK.register(this::onServerTick);
-        ServerPlayConnectionEvents.JOIN.register((netHandler, packetSender, server) -> playerCache.add(netHandler.getPlayer().getScoreboardName()));
-        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> playerCache.add(newPlayer.getScoreboardName()));
-        //? if >=26.1 {
-        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, fromWorld, toWorld) -> playerCache.add(player.getScoreboardName()));
+        ServerPlayConnectionEvents.JOIN.register((netHandler, packetSender, server) -> queuePlayer(netHandler.getPlayer().getScoreboardName()));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> queuePlayer(newPlayer.getScoreboardName()));
+        //? if >=26 {
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, fromWorld, toWorld) -> queuePlayer(player.getScoreboardName()));
         //?} else {
-        /*ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, fromWorld, toWorld) -> playerCache.add(player.getScoreboardName()));
+        /*ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, fromWorld, toWorld) -> queuePlayer(player.getScoreboardName()));
         *///?}
         //?} else {
-        /*NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> onServerStarted(event.getServer()));
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> onServerTick(event.getServer()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> playerCache.add(event.getEntity().getScoreboardName()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent event) -> playerCache.add(event.getEntity().getScoreboardName()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> playerCache.add(event.getEntity().getScoreboardName()));
+        /*NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> onServerTick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> queuePlayer(event.getEntity().getScoreboardName()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent event) -> queuePlayer(event.getEntity().getScoreboardName()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> queuePlayer(event.getEntity().getScoreboardName()));
         *///?}
     }
 
@@ -122,36 +194,90 @@ public class DimensionalTracker {
         if (playerCache.isEmpty()) {
             return;
         }
-        LinkedHashSet<String> temp = new LinkedHashSet<>(playerCache);
+        Set<String> temp = new HashSet<>(playerCache);
         playerCache.clear();
-        temp.forEach(playerName -> {
-            // getPlayerByName exists in every supported version; getPlayer(String) only from 1.21.11.
-            ServerPlayer player = server.getPlayerList().getPlayerByName(playerName);
-            if (player != null) {
-                ServerScoreboard scoreboard = server.getScoreboard();
-                PlayerTeam playerTeam = scoreboard.getPlayerTeam(playerName);
-                if (playerTeam == null || playerTeam.getName().startsWith("dimTracker")) {
-                    PlayerTeam team = server.getScoreboard().getPlayerTeam("dimTracker." + player.level().dimension().identifier().getPath());
-                    if (team != null) {
-                        scoreboard.addPlayerToTeam(playerName, team);
-                    } else if (playerTeam != null) {
-                        scoreboard.removePlayerFromTeam(playerName, scoreboard.getPlayerTeam(playerName));
+        for (String playerName : temp) {
+            try {
+                ServerPlayer player = server.getPlayerList().getPlayerByName(playerName);
+                if (player != null) {
+                    ServerScoreboard scoreboard = server.getScoreboard();
+                    PlayerTeam playerTeam = scoreboard.getPlayersTeam(playerName);
+                    //? if placeholders {
+                    if (enablePlaceholders) {
+                        try {
+                            TrackerPlaceholders.updatePlayerDimension(player.getUUID(), ((Entity) (Object) player).level().dimension().identifier());
+                        } catch (Exception ignored) {}
+                    }
+                    //?}
+                    if (playerTeam == null || playerTeam.getName().startsWith("dimTracker.")) {
+                        String suffix = sanitizeDimension(((Entity) (Object) player).level().dimension().identifier());
+                        String teamName = "dimTracker." + suffix;
+                        PlayerTeam team = scoreboard.getPlayerTeam(teamName);
+                        if (team == null) {
+                            try {
+                                team = ensureTeam(scoreboard, teamName);
+                                LOGGER.info("Recreated missing dimTracker team {}", teamName);
+                            } catch (Exception e) {
+                                LOGGER.warn("Failed to recreate team {}", teamName, e);
+                                team = null;
+                            }
+                        }
+                        if (team != null) {
+                            scoreboard.addPlayerToTeam(playerName, team);
+                        } else if (playerTeam != null) {
+                            PlayerTeam current = scoreboard.getPlayersTeam(playerName);
+                            if (current != null && current == playerTeam) {
+                                try {
+                                    scoreboard.removePlayerFromTeam(playerName, playerTeam);
+                                } catch (IllegalStateException e) {
+                                    // stale team reference, re-queue for next tick
+                                    queuePlayer(playerName);
+                                    LOGGER.debug("Stale team remove for {} re-queued", playerName);
+                                }
+                            } else if (current != null) {
+                                // team changed externally, re-queue
+                                queuePlayer(playerName);
+                            }
+                        }
                     }
                 }
+            } catch (Exception e) {
+                LOGGER.warn("Error processing playerCache entry {}", playerName, e);
             }
-        });
+        }
     }
 
-    private void onServerStarted(MinecraftServer minecraftServer) {
-        Scoreboard scoreboard = minecraftServer.getScoreboard();
-        if (scoreboard.getPlayersTeam("dimTracker.overworld") == null) {
-            scoreboard.addPlayerTeam("dimTracker.overworld").setColor(Optional.of(TeamColor.DARK_GREEN));
-        }
-        if (scoreboard.getPlayersTeam("dimTracker.the_nether") == null) {
-            scoreboard.addPlayerTeam("dimTracker.the_nether").setColor(Optional.of(TeamColor.DARK_RED));
-        }
-        if (scoreboard.getPlayersTeam("dimTracker.the_end") == null) {
-            scoreboard.addPlayerTeam("dimTracker.the_end").setColor(Optional.of(TeamColor.DARK_PURPLE));
+    private static PlayerTeam ensureTeam(Scoreboard scoreboard, String name) {
+        PlayerTeam existing = scoreboard.getPlayerTeam(name);
+        if (existing != null) return existing;
+        PlayerTeam t = scoreboard.addPlayerTeam(name);
+        setTeamColor(t, name);
+        return t;
+    }
+
+    private static void setTeamColor(PlayerTeam team, String name) {
+        try {
+            if ("dimTracker.overworld".equals(name)) {
+                //? if >=26.2 {
+                team.setColor(Optional.of(TeamColor.DARK_GREEN));
+                //?} else {
+                /*team.setColor(ChatFormatting.DARK_GREEN);
+                *///?}
+            } else if ("dimTracker.the_nether".equals(name)) {
+                //? if >=26.2 {
+                team.setColor(Optional.of(TeamColor.DARK_RED));
+                //?} else {
+                /*team.setColor(ChatFormatting.DARK_RED);
+                *///?}
+            } else if ("dimTracker.the_end".equals(name)) {
+                //? if >=26.2 {
+                team.setColor(Optional.of(TeamColor.DARK_PURPLE));
+                //?} else {
+                /*team.setColor(ChatFormatting.DARK_PURPLE);
+                *///?}
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Failed to update color for team {}", name, e);
         }
     }
 

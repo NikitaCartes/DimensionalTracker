@@ -5,44 +5,128 @@ package xyz.nikitacartes.dimensionaltracker;
 // eu.pb4 placeholder-api is Fabric-only and has no build for every Minecraft version, so
 // this whole class is excluded unless the node declares a placeholder_version.
 //? if placeholders {
+import eu.pb4.placeholders.api.PlaceholderContext;
 import eu.pb4.placeholders.api.PlaceholderResult;
 import eu.pb4.placeholders.api.Placeholders;
 import net.minecraft.resources.Identifier;
 
-import java.util.HashMap;
 import java.util.Properties;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.player.Player;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class TrackerPlaceholders {
 
-    private static final HashMap<String, PlaceHoldersTags> placeholdersTags = new HashMap<>();
+    private static final Logger LOGGER = LoggerFactory.getLogger("DimensionalTracker");
+
+    private static final ConcurrentHashMap<String, PlaceHoldersTags> placeholdersTags = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<UUID, String> lastDimensionKey = new ConcurrentHashMap<>();
+    private static boolean registered = false;
+
+    static String sanitize(String namespace, String path) {
+        String p = path.replace('/', '_');
+        if ("minecraft".equals(namespace)) {
+            return p;
+        }
+        return namespace + "_" + p;
+    }
+
+    private static String sanitize(Identifier id) {
+        return sanitize(id.getNamespace(), id.getPath());
+    }
+
+    private static String sanitizeKey(String raw) {
+        return raw.replace(':', '_').replace('/', '_');
+    }
+
+    public static void updatePlayerDimension(UUID uuid, Identifier id) {
+        if (uuid == null || id == null) return;
+        lastDimensionKey.put(uuid, sanitize(id));
+    }
+
+    private static PlaceHoldersTags getTagsForPlayer(Player player) {
+        UUID uuid = player.getUUID();
+        String cached = lastDimensionKey.get(uuid);
+        if (cached != null) {
+            PlaceHoldersTags t = placeholdersTags.get(cached);
+            if (t != null) return t;
+        }
+        try {
+            MinecraftServer srv = player.level().getServer();
+            if (srv != null && !srv.isSameThread()) {
+                return null;
+            }
+            Identifier dimId = player.level().dimension().identifier();
+            String dim = sanitize(dimId);
+            PlaceHoldersTags tags = placeholdersTags.get(dim);
+            if (tags == null) {
+                String fallback = dimId.getPath().replace('/', '_');
+                tags = placeholdersTags.get(fallback);
+            }
+            if (tags != null) {
+                // Populate cache for future off-thread reads
+                lastDimensionKey.put(uuid, dim);
+            }
+            return tags;
+        } catch (Exception e) {
+            LOGGER.debug("Failed to resolve dimension tags off-thread for {}", uuid, e);
+            return null;
+        }
+    }
 
     public static void loadValue(Properties properties ) {
+        placeholdersTags.clear();
         for (String key : properties.stringPropertyNames()) {
             if (key.equals("enable-teams") || key.equals("enable-placeholders")) {
                 continue;
             }
             String[] parts = key.split("\\.");
             if (parts.length != 2) {
+                LOGGER.warn("Ignoring invalid placeholder config key '{}', expected '<dimension>.<id|name|color>'", key);
                 continue;
             }
-            PlaceHoldersTags tags = placeholdersTags.get(parts[0]);
+            String dimRaw = parts[0];
+            String suffix = parts[1];
+            String dimKey = sanitizeKey(dimRaw);
+            if (dimKey.isEmpty()) {
+                LOGGER.warn("Ignoring placeholder config with empty dimension key '{}'", key);
+                continue;
+            }
+            String value = properties.getProperty(key);
+            if (value == null) {
+                LOGGER.warn("Ignoring placeholder config key '{}' with null value", key);
+                continue;
+            }
+            if (value.isEmpty() && "color".equals(suffix)) {
+                LOGGER.warn("Empty color for dimension '{}' in key '{}', keeping default #FFFFFF", dimKey, key);
+                continue;
+            }
+            if ("color".equals(suffix) && !value.isEmpty() && !value.matches("^#[0-9a-fA-F]{6}$")) {
+                LOGGER.warn("Invalid color '{}' for dimension '{}' (key '{}'), expected #RRGGBB, storing anyway", value, dimKey, key);
+            }
+            PlaceHoldersTags tags = placeholdersTags.get(dimKey);
             if (tags == null) {
                 tags = new PlaceHoldersTags();
             }
-            switch (parts[1]) {
+            switch (suffix) {
                 case "id":
-                    tags.setId(properties.getProperty(key));
+                    tags.setId(value);
                     break;
                 case "name":
-                    tags.setName(properties.getProperty(key));
+                    tags.setName(value);
                     break;
                 case "color":
-                    tags.setColor(properties.getProperty(key));
+                    tags.setColor(value);
                     break;
                 default:
+                    LOGGER.warn("Ignoring unknown placeholder suffix '{}' in key '{}'", suffix, key);
                     continue;
             }
-            placeholdersTags.put(parts[0], tags);
+            placeholdersTags.put(dimKey, tags);
         }
         registerPlaceholders();
     }
@@ -57,62 +141,31 @@ public class TrackerPlaceholders {
     }
 
     public static void registerPlaceholders() {
-        Placeholders.registerCommon(
-                id("dimension_color"),
-                (ctx, arg) -> {
-                    if (!ctx.hasPlayer())
-                        return PlaceholderResult.invalid("No player!");
-                    String dimension = ctx.player().level().dimension().identifier().getPath();
+        if (registered) return;
+        registered = true;
+        Placeholders.registerCommon(id("dimension_color"), (ctx, arg) -> resolve(ctx, t -> t.color, "#FFFFFF"));
+        Placeholders.registerCommon(id("dimension_name"), (ctx, arg) -> resolve(ctx, t -> t.name, ""));
+        Placeholders.registerCommon(id("dimension_id"), (ctx, arg) -> resolve(ctx, t -> t.id, ""));
+    }
 
-                    PlaceHoldersTags tags = placeholdersTags.get(dimension);
-                    if (tags == null) {
-                        return PlaceholderResult.invalid("No tags found for this dimension!");
-                    }
-                    return PlaceholderResult.value(tags.color);
-                }
-        );
-
-        Placeholders.registerCommon(
-                id("dimension_name"),
-                (ctx, arg) -> {
-                    if (!ctx.hasPlayer())
-                        return PlaceholderResult.invalid("No player!");
-                    String dimension = ctx.player().level().dimension().identifier().getPath();
-
-                    PlaceHoldersTags tags = placeholdersTags.get(dimension);
-                    if (tags == null) {
-                        return PlaceholderResult.invalid("No tags found for this dimension!");
-                    }
-                    return PlaceholderResult.value(tags.name);
-                }
-        );
-
-        Placeholders.registerCommon(
-                id("dimension_id"),
-                (ctx, arg) -> {
-                    if (!ctx.hasPlayer())
-                        return PlaceholderResult.invalid("No player!");
-                    String dimension = ctx.player().level().dimension().identifier().getPath();
-
-                    PlaceHoldersTags tags = placeholdersTags.get(dimension);
-                    if (tags == null) {
-                        return PlaceholderResult.invalid("No tags found for this dimension!");
-                    }
-                    return PlaceholderResult.value(tags.id);
-                }
-        );
+    private static PlaceholderResult resolve(PlaceholderContext ctx, java.util.function.Function<PlaceHoldersTags, String> pick, String def) {
+        if (!ctx.hasPlayer()) return PlaceholderResult.invalid("No player!");
+        try {
+            PlaceHoldersTags tags = getTagsForPlayer(ctx.player());
+            if (tags == null) return PlaceholderResult.invalid("No tags found for this dimension!");
+            String v = pick.apply(tags);
+            if (v == null || v.isEmpty()) v = def;
+            return PlaceholderResult.value(v);
+        } catch (Exception e) {
+            LOGGER.warn("Failed to resolve placeholder", e);
+            return PlaceholderResult.invalid("Error");
+        }
     }
 
     private static class PlaceHoldersTags {
         String id;
         String name;
         String color;
-
-        public PlaceHoldersTags(String id, String name, String color) {
-            this.id = id;
-            this.name = name;
-            this.color = color;
-        }
 
         public PlaceHoldersTags() {
             this.id = "";
@@ -121,14 +174,17 @@ public class TrackerPlaceholders {
         }
 
         public void setId(String id) {
+            if (id == null) return;
             this.id = id;
         }
 
         public void setName(String name) {
+            if (name == null) return;
             this.name = name;
         }
 
         public void setColor(String color) {
+            if (color == null || color.isEmpty()) return;
             this.color = color;
         }
 
