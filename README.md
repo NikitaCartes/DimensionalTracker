@@ -10,16 +10,19 @@ Placeholders require [Text Placeholder API](https://modrinth.com/mod/placeholder
 
 ## Customization  
 With default settings:  
-Green = Overworld  
-Red = The Nether  
-Purple = The End  
+Dark Green = Overworld  
+Dark Red = The Nether  
+Dark Purple = The End  
 
 Config file is located in `config/DimensionalTracker.properties`.
 
 #### Team configuration
 If you don't want to be detected, simply join a different team.  
 You can modify your team's color, add a prefix or suffix using the standard Minecraft [`/team` command](https://minecraft.wiki/w/Commands/team).  
-To add support for non-vanilla dimensions, create a team named `dimTracker.<dimension_name>`.
+
+To add support for non-vanilla dimensions, create a team named `dimTracker.<namespace>_<dimension_name>`:
+   - `minecraft` namespace is stripped: `minecraft:overworld` -> `dimTracker.overworld`
+   - other namespaces are joined with `_`, `/` becomes `_`: `mymod:arena` -> `dimTracker.mymod_arena`, `mymod:deep/dark` -> `dimTracker.mymod_deep_dark`
 
 #### Placeholder Configuration (Fabric only)
 Dimensional Tracker provides three placeholders:
