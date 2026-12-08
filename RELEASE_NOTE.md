@@ -1,10 +1,9 @@
 ### Release notes:
-##### Fixed
-- Dimension teams are namespace-aware (`mymod:arena` -> `dimTracker.mymod_arena`), two mods with the same path no longer share a team
-- Placeholders no longer read the player dimension off-thread (Fabric)
+##### Added
+- Minecraft 26.4 support
 
-##### Changed
-- Deleted teams are recreated on demand with default colors; an admin's manual `/team modify` color is no longer overwritten
+##### Fixed
+- Fabric 1.20 - 1.21.10 jar: placeholders no longer fail with `IllegalAccessError` on Minecraft 1.21 - 1.21.10
 
 ---
 

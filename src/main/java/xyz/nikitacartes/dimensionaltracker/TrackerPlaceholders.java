@@ -136,7 +136,7 @@ public class TrackerPlaceholders {
         //? if >=1.21 {
         return Identifier.fromNamespaceAndPath("dimensional-tracker", path);
         //?} else {
-        /*return new Identifier("dimensional-tracker", path);
+        /*return Identifier.tryBuild("dimensional-tracker", path);
         *///?}
     }
 

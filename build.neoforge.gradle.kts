@@ -56,6 +56,7 @@ val modExpansions = mapOf(
 )
 
 tasks.processResources {
+    exclude("fabric.mod.json")
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 
     inputs.properties(modExpansions)
@@ -67,7 +68,7 @@ tasks.named("createMinecraftArtifacts") {
 }
 
 tasks.jar {
-    from("LICENSE")
+    from(rootProject.file("LICENSE"))
 }
 
 tasks.register<Copy>("collectJars") {

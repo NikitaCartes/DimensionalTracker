@@ -44,7 +44,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.jar {
-    from("LICENSE")
+    from(rootProject.file("LICENSE"))
 }
 
 val modExpansions = mapOf(
@@ -54,6 +54,7 @@ val modExpansions = mapOf(
 )
 
 tasks.processResources {
+    exclude("META-INF/neoforge.mods.toml")
     inputs.properties(modExpansions)
     filesMatching("fabric.mod.json") { expand(modExpansions) }
 }
