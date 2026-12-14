@@ -29,6 +29,7 @@
     "fabric-api": "*"
   },
   "suggests": {
-    "placeholder-api": "*"
+    "placeholder-api": "*",
+    "polymer-core": "*"
   }
 }

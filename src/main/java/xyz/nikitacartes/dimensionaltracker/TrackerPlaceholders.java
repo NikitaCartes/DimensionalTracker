@@ -73,7 +73,7 @@ public class TrackerPlaceholders {
             }
             return tags;
         } catch (Exception e) {
-            LOGGER.debug("Failed to resolve dimension tags off-thread for {}", uuid, e);
+            LOGGER.debug("[DimensionalTracker] Failed to resolve dimension tags off-thread for {}", uuid, e);
             return null;
         }
     }
@@ -81,32 +81,32 @@ public class TrackerPlaceholders {
     public static void loadValue(Properties properties ) {
         placeholdersTags.clear();
         for (String key : properties.stringPropertyNames()) {
-            if (key.equals("enable-teams") || key.equals("enable-placeholders")) {
+            if (key.equals("enable-teams") || key.equals("enable-placeholders") || key.equals("enable-time-stats")) {
                 continue;
             }
             String[] parts = key.split("\\.");
             if (parts.length != 2) {
-                LOGGER.warn("Ignoring invalid placeholder config key '{}', expected '<dimension>.<id|name|color>'", key);
+                LOGGER.warn("[DimensionalTracker] Ignoring invalid placeholder config key '{}', expected '<dimension>.<id|name|color>'", key);
                 continue;
             }
             String dimRaw = parts[0];
             String suffix = parts[1];
             String dimKey = sanitizeKey(dimRaw);
             if (dimKey.isEmpty()) {
-                LOGGER.warn("Ignoring placeholder config with empty dimension key '{}'", key);
+                LOGGER.warn("[DimensionalTracker] Ignoring placeholder config with empty dimension key '{}'", key);
                 continue;
             }
             String value = properties.getProperty(key);
             if (value == null) {
-                LOGGER.warn("Ignoring placeholder config key '{}' with null value", key);
+                LOGGER.warn("[DimensionalTracker] Ignoring placeholder config key '{}' with null value", key);
                 continue;
             }
             if (value.isEmpty() && "color".equals(suffix)) {
-                LOGGER.warn("Empty color for dimension '{}' in key '{}', keeping default #FFFFFF", dimKey, key);
+                LOGGER.warn("[DimensionalTracker] Empty color for dimension '{}' in key '{}', keeping default #FFFFFF", dimKey, key);
                 continue;
             }
-            if ("color".equals(suffix) && !value.isEmpty() && !value.matches("^#[0-9a-fA-F]{6}$")) {
-                LOGGER.warn("Invalid color '{}' for dimension '{}' (key '{}'), expected #RRGGBB, storing anyway", value, dimKey, key);
+            if ("color".equals(suffix) && !value.matches("^#[0-9a-fA-F]{6}$")) {
+                LOGGER.warn("[DimensionalTracker] Invalid color '{}' for dimension '{}' (key '{}'), expected #RRGGBB, storing anyway", value, dimKey, key);
             }
             PlaceHoldersTags tags = placeholdersTags.get(dimKey);
             if (tags == null) {
@@ -123,7 +123,7 @@ public class TrackerPlaceholders {
                     tags.setColor(value);
                     break;
                 default:
-                    LOGGER.warn("Ignoring unknown placeholder suffix '{}' in key '{}'", suffix, key);
+                    LOGGER.warn("[DimensionalTracker] Ignoring unknown placeholder suffix '{}' in key '{}'", suffix, key);
                     continue;
             }
             placeholdersTags.put(dimKey, tags);
@@ -157,7 +157,7 @@ public class TrackerPlaceholders {
             if (v == null || v.isEmpty()) v = def;
             return PlaceholderResult.value(v);
         } catch (Exception e) {
-            LOGGER.warn("Failed to resolve placeholder", e);
+            LOGGER.warn("[DimensionalTracker] Failed to resolve placeholder", e);
             return PlaceholderResult.invalid("Error");
         }
     }

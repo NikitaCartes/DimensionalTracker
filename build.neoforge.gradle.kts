@@ -9,6 +9,8 @@ stonecutter {
     properties.tags(version, loader)
     // eu.pb4 placeholder-api is Fabric-only.
     constants["placeholders"] = false
+    // eu.pb4 polymer-core is Fabric-only, so NeoForge has no time statistics.
+    constants["polymer"] = false
 }
 
 repositories {

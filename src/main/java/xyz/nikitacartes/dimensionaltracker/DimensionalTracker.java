@@ -111,7 +111,7 @@ public class DimensionalTracker {
                     if (in != null) {
                         Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
                     } else {
-                        LOGGER.warn("Default DimensionalTracker.properties resource missing; creating empty config at {}", file);
+                        LOGGER.warn("[DimensionalTracker] Default DimensionalTracker.properties resource missing; creating empty config at {}", file);
                     }
                 }
             }
@@ -119,40 +119,58 @@ public class DimensionalTracker {
                 properties.load(fis);
             }
         } catch (IOException e) {
-            LOGGER.warn("Failed to load DimensionalTracker.properties, using defaults", e);
+            LOGGER.warn("[DimensionalTracker] Failed to load DimensionalTracker.properties, using defaults", e);
         } catch (Exception e) {
-            LOGGER.warn("Unexpected error loading DimensionalTracker.properties, using defaults", e);
+            LOGGER.warn("[DimensionalTracker] Unexpected error loading DimensionalTracker.properties, using defaults", e);
         }
         String enableTeamsRaw = properties.getProperty("enable-teams", "true");
         enableTeams = "true".equalsIgnoreCase(enableTeamsRaw);
         if (!"true".equalsIgnoreCase(enableTeamsRaw) && !"false".equalsIgnoreCase(enableTeamsRaw)) {
-            LOGGER.warn("Invalid enable-teams value '{}', expected true/false, disabling teams", enableTeamsRaw);
+            LOGGER.warn("[DimensionalTracker] Invalid enable-teams value '{}', expected true/false, disabling teams", enableTeamsRaw);
             enableTeams = false;
         }
         //? if placeholders {
         String enablePlaceholdersRaw = properties.getProperty("enable-placeholders", "true");
         boolean wantsPlaceholders = "true".equalsIgnoreCase(enablePlaceholdersRaw);
         if (!"true".equalsIgnoreCase(enablePlaceholdersRaw) && !"false".equalsIgnoreCase(enablePlaceholdersRaw)) {
-            LOGGER.warn("Invalid enable-placeholders value '{}', expected true/false", enablePlaceholdersRaw);
+            LOGGER.warn("[DimensionalTracker] Invalid enable-placeholders value '{}', expected true/false", enablePlaceholdersRaw);
             wantsPlaceholders = false;
         }
         boolean hasPlaceholderApi = FabricLoader.getInstance().isModLoaded("placeholder-api");
         enablePlaceholders = wantsPlaceholders && hasPlaceholderApi;
         if (wantsPlaceholders && !hasPlaceholderApi) {
-            LOGGER.warn("enable-placeholders=true but placeholder-api not present on Fabric; placeholders disabled");
+            LOGGER.warn("[DimensionalTracker] enable-placeholders=true but placeholder-api not present on Fabric; placeholders disabled");
         }
         //?} else {
         /*String enablePlaceholdersRaw = properties.getProperty("enable-placeholders", "true");
         if ("true".equalsIgnoreCase(enablePlaceholdersRaw)) {
-            LOGGER.info("placeholders disabled on NeoForge (Fabric-only); enable-placeholders=true ignored");
+            LOGGER.info("[DimensionalTracker] placeholders disabled on NeoForge (Fabric-only); enable-placeholders=true ignored");
         }
         *///?}
 
         if (enableTeams) {
             registerTeamEvents();
         } else {
-            LOGGER.info("DimensionalTracker teams disabled (enable-teams=false) - existing dimTracker.* teams retained; remove manually via /team remove if desired");
+            LOGGER.info("[DimensionalTracker] DimensionalTracker teams disabled (enable-teams=false) - existing dimTracker.* teams retained; remove manually via /team remove if desired");
         }
+
+        //? if polymer {
+        String enableTimeStatsRaw = properties.getProperty("enable-time-stats", "true");
+        boolean wantsTimeStats = "true".equalsIgnoreCase(enableTimeStatsRaw);
+        if (!wantsTimeStats && !"false".equalsIgnoreCase(enableTimeStatsRaw)) {
+            LOGGER.warn("[DimensionalTracker] Invalid enable-time-stats value '{}', expected true/false, disabling time stats", enableTimeStatsRaw);
+        }
+        if (wantsTimeStats && FabricLoader.getInstance().isModLoaded("polymer-core")) {
+            PolymerTimeStats.register(properties);
+            ServerTickEvents.END_SERVER_TICK.register(PolymerTimeStats::tick);
+        } else if (wantsTimeStats) {
+            LOGGER.info("[DimensionalTracker] enable-time-stats=true but polymer-core not present; time stats disabled");
+        }
+        //?} else {
+        /*if ("true".equalsIgnoreCase(properties.getProperty("enable-time-stats", "true"))) {
+            LOGGER.info("[DimensionalTracker] time stats disabled on NeoForge (require polymer-core, Fabric-only); enable-time-stats=true ignored");
+        }
+        *///?}
 
         //? if placeholders {
         if (enablePlaceholders) {
@@ -216,9 +234,9 @@ public class DimensionalTracker {
                         if (team == null) {
                             try {
                                 team = ensureTeam(scoreboard, teamName);
-                                LOGGER.info("Recreated missing dimTracker team {}", teamName);
+                                LOGGER.info("[DimensionalTracker] Recreated missing dimTracker team {}", teamName);
                             } catch (Exception e) {
-                                LOGGER.warn("Failed to recreate team {}", teamName, e);
+                                LOGGER.warn("[DimensionalTracker] Failed to recreate team {}", teamName, e);
                                 team = null;
                             }
                         }
@@ -232,7 +250,7 @@ public class DimensionalTracker {
                                 } catch (IllegalStateException e) {
                                     // stale team reference, re-queue for next tick
                                     queuePlayer(playerName);
-                                    LOGGER.debug("Stale team remove for {} re-queued", playerName);
+                                    LOGGER.debug("[DimensionalTracker] Stale team remove for {} re-queued", playerName);
                                 }
                             } else if (current != null) {
                                 // team changed externally, re-queue
@@ -242,7 +260,7 @@ public class DimensionalTracker {
                     }
                 }
             } catch (Exception e) {
-                LOGGER.warn("Error processing playerCache entry {}", playerName, e);
+                LOGGER.warn("[DimensionalTracker] Error processing playerCache entry {}", playerName, e);
             }
         }
     }
@@ -277,7 +295,7 @@ public class DimensionalTracker {
                 *///?}
             }
         } catch (Exception e) {
-            LOGGER.warn("Failed to update color for team {}", name, e);
+            LOGGER.warn("[DimensionalTracker] Failed to update color for team {}", name, e);
         }
     }
 

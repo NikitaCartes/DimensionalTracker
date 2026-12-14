@@ -10,6 +10,9 @@ stonecutter {
     // eu.pb4 placeholder-api has no build for every Minecraft version; nodes that omit
     // placeholder_version compile without the integration.
     constants["placeholders"] = findProperty("placeholder_version") != null
+    // eu.pb4 polymer-core is an optional dep; nodes that omit polymer_version
+    // compile without the time statistics.
+    constants["polymer"] = findProperty("polymer_version") != null
 }
 
 repositories {
@@ -35,6 +38,10 @@ dependencies {
 
     findProperty("placeholder_version")?.let {
         modImplementation("eu.pb4:placeholder-api:$it")
+    }
+
+    findProperty("polymer_version")?.let {
+        modImplementation("eu.pb4:polymer-core:$it")
     }
 }
 
@@ -86,6 +93,7 @@ publishMods {
         targets.forEach(minecraftVersions::add)
         requires("fabric-api")
         optional("placeholder-api")
+        optional("polymer")
     }
     curseforge {
         projectId = "940062"
@@ -93,6 +101,7 @@ publishMods {
         targets.forEach(minecraftVersions::add)
         requires("fabric-api")
         optional("text-placeholder-api")
+        optional("polymer")
         server.set(true)
     }
     github {

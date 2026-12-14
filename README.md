@@ -31,6 +31,13 @@ Dimensional Tracker provides three placeholders:
    - `%dimensional-tracker:dimension_id%`: The id of the dimension the player is in
 You can configure the placeholders in the config file.
 
+#### Time statistics (Fabric only)
+With [Polymer](https://modrinth.com/mod/polymer) installed, Dimensional Tracker counts the time that each player spends in each dimension.  
+Each dimension gets the statistic `minecraft.custom:dimensionaltracker.time_<dimension>`.  
+To see the values, use `/polymer stats minecraft:custom` or a scoreboard objective with this criterion.  
+To count a non-vanilla dimension, add `<namespace>_<dimension_name>.name` to the config file.  
+Set `enable-time-stats=false` to disable the statistics.
+
 ## Why this mod instead of datapacks?  
 Because of how datapacks work they should check dimensions every tick. It's okay for singleplayer, but on servers it can cause lag.  
 In testing, I saw that it can take up to 30% of MSPT for 10 players:
