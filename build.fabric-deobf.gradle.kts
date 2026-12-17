@@ -61,7 +61,7 @@ val modExpansions = mapOf(
 )
 
 tasks.processResources {
-    exclude("META-INF/neoforge.mods.toml")
+    exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml", "pack.mcmeta")
     inputs.properties(modExpansions)
     filesMatching("fabric.mod.json") { expand(modExpansions) }
 }

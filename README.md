@@ -1,6 +1,6 @@
 ## Dimensional Tracker
 
-Server-side Fabric and NeoForge mod that colors nicknames based on the dimension a player is in.  
+Server-side Fabric, NeoForge and Forge 1.20.1 mod that colors nicknames based on the dimension a player is in.  
 Compatible with VT AFK Display, [Sessility](https://modrinth.com/mod/sessility) Mod and [Text Placeholder API](https://modrinth.com/mod/placeholder-api)
 
 This mod utilizes vanilla scoreboard teams to color nicknames and provide optional placeholders.  

@@ -5,8 +5,14 @@ plugins {
 stonecutter active "26.2-fabric"
 
 stonecutter parameters {
-    // Loader flag constants: `//? if fabric { ... }` / `//? if neoforge { ... }`.
-    constants.match(current.project.substringAfterLast('-'), "fabric", "neoforge")
+    val loader = current.project.substringAfterLast('-')
+    constants.match(loader, "fabric", "neoforge", "forge")
+
+    // Forge 1.20.1 shares the non-Fabric code with different loader packages.
+    replacements.string(loader == "forge") {
+        replace("net.neoforged.fml.common.Mod", "net.minecraftforge.fml.common.Mod")
+        replace("net.neoforged.fml.loading.FMLPaths", "net.minecraftforge.fml.loading.FMLPaths")
+    }
 
     // ResourceLocation became Identifier, and ResourceKey.location() became identifier(), in 1.21.11.
     // Enabled per-file with a `//~ resource_location` header.

@@ -58,7 +58,7 @@ val modExpansions = mapOf(
 )
 
 tasks.processResources {
-    exclude("fabric.mod.json")
+    exclude("fabric.mod.json", "META-INF/mods.toml", "pack.mcmeta")
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 
     inputs.properties(modExpansions)

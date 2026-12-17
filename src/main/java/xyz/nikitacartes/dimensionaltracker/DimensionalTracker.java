@@ -12,10 +12,14 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
-//?} else {
+//?} elif neoforge {
 /*import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+*///?} else {
+/*import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 *///?}
 
 import net.minecraft.resources.Identifier;
@@ -144,7 +148,7 @@ public class DimensionalTracker {
         //?} else {
         /*String enablePlaceholdersRaw = properties.getProperty("enable-placeholders", "true");
         if ("true".equalsIgnoreCase(enablePlaceholdersRaw)) {
-            LOGGER.info("[DimensionalTracker] placeholders disabled on NeoForge (Fabric-only); enable-placeholders=true ignored");
+            LOGGER.info("[DimensionalTracker] placeholders disabled on this loader (Fabric-only); enable-placeholders=true ignored");
         }
         *///?}
 
@@ -168,7 +172,7 @@ public class DimensionalTracker {
         }
         //?} else {
         /*if ("true".equalsIgnoreCase(properties.getProperty("enable-time-stats", "true"))) {
-            LOGGER.info("[DimensionalTracker] time stats disabled on NeoForge (require polymer-core, Fabric-only); enable-time-stats=true ignored");
+            LOGGER.info("[DimensionalTracker] time stats disabled on this loader (require polymer-core, Fabric-only); enable-time-stats=true ignored");
         }
         *///?}
 
@@ -189,11 +193,20 @@ public class DimensionalTracker {
         //?} else {
         /*ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, fromWorld, toWorld) -> queuePlayer(player.getScoreboardName()));
         *///?}
-        //?} else {
+        //?} elif neoforge {
         /*NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> onServerTick(event.getServer()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> queuePlayer(event.getEntity().getScoreboardName()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent event) -> queuePlayer(event.getEntity().getScoreboardName()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> queuePlayer(event.getEntity().getScoreboardName()));
+        *///?} else {
+        /*MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) {
+                onServerTick(event.getServer());
+            }
+        });
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> queuePlayer(event.getEntity().getScoreboardName()));
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent event) -> queuePlayer(event.getEntity().getScoreboardName()));
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> queuePlayer(event.getEntity().getScoreboardName()));
         *///?}
     }
 
