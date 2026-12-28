@@ -80,7 +80,6 @@ tasks.processResources {
     filesMatching("dimensional-tracker.mixins.json") {
         filter {
             it.replace("\"required\": true,", "\"required\": true,\n  \"minVersion\": \"0.8.5\",\n  \"refmap\": \"dimensionaltracker.refmap.json\",")
-                .replace("\"compatibilityLevel\": \"JAVA_21\"", "\"compatibilityLevel\": \"JAVA_17\"")
         }
     }
     dependsOn("stonecutterGenerate")
